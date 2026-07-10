@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
 
 const adminSchema = new mongoose.Schema(
   {
@@ -14,6 +15,10 @@ const adminSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+adminSchema.methods.correctPassword = async function (password) {
+  return await bcrypt.compare(password, this.passwordHash);
+};
 
 const Admin = mongoose.model('Admin', adminSchema);
 export default Admin;
