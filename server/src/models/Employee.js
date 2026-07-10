@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
 
 const employeeSchema = new mongoose.Schema(
   {
@@ -37,6 +38,10 @@ const employeeSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+employeeSchema.methods.correctPassword = async function (password) {
+  return await bcrypt.compare(password, this.passwordHash);
+};
 
 const Employee = mongoose.model('Employee', employeeSchema);
 export default Employee;
