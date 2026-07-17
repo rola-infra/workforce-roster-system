@@ -10,12 +10,28 @@ import {
   employeeAccountLimiter,
 } from '../middleware/rateLimiter.js';
 
+import { validate } from '../middleware/validate.js';
+
+import {
+  adminLoginSchema,
+  employeeLoginSchema,
+  refreshTokenSchema,
+} from '../validators/authValidator.js';
+
 const router = express.Router();
 
-router.route('/admin/login').post(ipLimiter, adminAccountLimiter, adminLogin);
+router
+  .route('/admin/login')
+  .post(ipLimiter, validate(adminLoginSchema), adminAccountLimiter, adminLogin);
+
 router
   .route('/employee/login')
-  .post(ipLimiter, employeeAccountLimiter, employeeLogin);
-router.route('/refresh').post(refreshAccessToken);
+  .post(
+    ipLimiter,
+    validate(employeeLoginSchema),
+    employeeAccountLimiter,
+    employeeLogin,
+  );
+router.route('/refresh').post(validate(refreshTokenSchema), refreshAccessToken);
 
 export default router;

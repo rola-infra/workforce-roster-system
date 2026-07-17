@@ -8,10 +8,6 @@ import { generateToken, verifyToken } from '../utils/tokenUtils.js';
 export const adminLogin = async (req, res, next) => {
   const { username, password } = req.body;
 
-  if (!username || !password) {
-    return next(new AppError('please provide username and password', 400));
-  }
-
   const admin = await Admin.findOne({ username });
   if (!admin || !(await admin.correctPassword(password))) {
     return next(new AppError('Incorrect username or password!', 401));
@@ -39,10 +35,6 @@ export const adminLogin = async (req, res, next) => {
 
 export const employeeLogin = async (req, res, next) => {
   const { employeeId, password } = req.body;
-
-  if (!employeeId || !password) {
-    return next(new AppError('please provide employeeId and password', 400));
-  }
 
   const employee = await Employee.findOne({ employeeId });
   if (!employee || !(await employee.correctPassword(password))) {
@@ -77,9 +69,7 @@ export const employeeLogin = async (req, res, next) => {
 
 export const refreshAccessToken = async (req, res, next) => {
   const { refreshToken } = req.body;
-  if (!refreshToken) {
-    return next(new AppError('Please provide a refresh token', 400));
-  }
+
   const decoded = verifyToken(refreshToken, process.env.JWT_REFRESH_SECRET);
   const newAccessToken = generateToken(
     { id: decoded.id, actorType: decoded.actorType },

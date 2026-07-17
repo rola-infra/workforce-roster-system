@@ -1,5 +1,5 @@
 import express from 'express';
-import authRoutes from './routes/authRoutes.js';
+import apiRoutes from './routes/index.js';
 import globalErrorHandler from './middleware/errorHandler.js';
 
 const app = express();
@@ -17,7 +17,7 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: '10kb' }));
 
-app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1', apiRoutes);
 
 app.use(globalErrorHandler);
 
