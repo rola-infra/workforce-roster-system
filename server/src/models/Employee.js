@@ -39,6 +39,14 @@ const employeeSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+employeeSchema.pre('save', async function () {
+  if (!this.isModified('passwordHash')) {
+    return;
+  }
+
+  this.passwordHash = await bcrypt.hash(this.passwordHash, 12);
+});
+
 employeeSchema.methods.correctPassword = async function (password) {
   return await bcrypt.compare(password, this.passwordHash);
 };

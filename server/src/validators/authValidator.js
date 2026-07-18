@@ -22,3 +22,19 @@ export const employeeLoginSchema = z.object({
 export const refreshTokenSchema = z.object({
   refreshToken: z.string().trim().min(1, 'Refresh token is required.'),
 });
+
+export const verifyEmailSchema = z.object({
+  token: z.string().trim().min(1, 'Verification token is required.'),
+});
+
+export const forgotPasswordSchema = z.object({
+  employeeId: z
+    .string()
+    .trim()
+    .length(8, 'Employee ID must be exactly 8 characters.'),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(1, 'Reset token is required.'),
+  newPassword: z.string().min(8, 'Password must be at least 8 characters.'),
+});

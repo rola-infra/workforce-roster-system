@@ -20,3 +20,10 @@ export const createEmployeeSchema = z.object({
     .min(2, 'Grade is required.')
     .max(10, 'Grade must not exceed 10 characters.'),
 });
+
+export const forceResetPasswordSchema = z.object({
+  employeeId: z
+    .string()
+    .trim()
+    .length(8, 'Employee ID must be exactly 8 characters.'),
+});

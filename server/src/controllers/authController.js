@@ -1,9 +1,13 @@
+import crypto from 'crypto';
 import Admin from '../models/Admin.js';
 import AppError from '../utils/AppError.js';
 import sendResponse from '../utils/sendResponse.js';
 import Employee from '../models/Employee.js';
-
 import { generateToken, verifyToken } from '../utils/tokenUtils.js';
+import EmailVerificationToken from '../models/EmailVerificationToken.js';
+import { generatePasswordResetToken } from '../utils/generatePasswordResetToken.js';
+import PasswordResetToken from '../models/PasswordResetToken.js';
+import { sendEmail } from '../utils/sendEmail.js';
 
 export const adminLogin = async (req, res, next) => {
   const { username, password } = req.body;
@@ -78,5 +82,128 @@ export const refreshAccessToken = async (req, res, next) => {
   );
   sendResponse(res, 200, {
     accessToken: newAccessToken,
+  });
+};
+
+export const verifyEmail = async (req, res, next) => {
+  const { token } = req.body;
+
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+
+  const verificationToken = await EmailVerificationToken.findOne({
+    tokenHash,
+    usedAt: null,
+    expiresAt: { $gt: new Date() },
+  });
+
+  if (!verificationToken) {
+    return next(new AppError('Invalid or expired verification token.', 400));
+  }
+
+  const employee = await Employee.findOne({
+    employeeId: verificationToken.employeeId,
+  });
+
+  if (!employee) {
+    return next(new AppError('Employee not found.', 404));
+  }
+
+  if (employee.emailVerified) {
+    return next(new AppError('Email is already verified.', 400));
+  }
+
+  employee.emailVerified = true;
+  await employee.save();
+
+  verificationToken.usedAt = new Date();
+  await verificationToken.save();
+
+  sendResponse(res, 200, {
+    message: 'Email verified',
+    emailVerified: true,
+  });
+};
+
+export const forgotPassword = async (req, res, next) => {
+  const { employeeId } = req.body;
+
+  const employee = await Employee.findOne({ employeeId });
+
+  if (!employee) {
+    return sendResponse(res, 200, {
+      message: 'If this account exists, a reset link has been sent.',
+    });
+  }
+
+  if (!employee.emailVerified) {
+    return next(
+      new AppError(
+        'Please verify your email before resetting your password.',
+        400,
+      ),
+    );
+  }
+
+  await PasswordResetToken.deleteMany({ employeeId });
+
+  const { rawToken } = await generatePasswordResetToken(employeeId);
+
+  const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${rawToken}`;
+
+  try {
+    await sendEmail({
+      to: employee.email,
+      subject: 'Reset Your Password',
+      text: `Click the link below to reset your password:
+
+${resetUrl}
+
+This link expires in 20 minutes.`,
+    });
+  } catch (err) {
+    return next(
+      new AppError(
+        'Failed to send password reset email. Please try again later.',
+        500,
+      ),
+    );
+  }
+
+  sendResponse(res, 200, {
+    message: 'If this account exists, a reset link has been sent.',
+  });
+};
+
+export const resetPassword = async (req, res, next) => {
+  const { token, newPassword } = req.body;
+
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+
+  const resetToken = await PasswordResetToken.findOne({
+    tokenHash,
+    usedAt: null,
+    expiresAt: { $gt: new Date() },
+  });
+
+  if (!resetToken) {
+    return next(new AppError('Reset token is invalid or expired', 400));
+  }
+
+  const employee = await Employee.findOne({
+    employeeId: resetToken.employeeId,
+  });
+
+  if (!employee) {
+    return next(new AppError('Employee not found.', 404));
+  }
+
+  employee.passwordHash = newPassword;
+  await employee.save();
+
+  resetToken.usedAt = new Date();
+  await resetToken.save();
+
+  sendResponse(res, 200, {
+    message: 'Password updated successfully',
   });
 };

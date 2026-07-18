@@ -3,6 +3,9 @@ import {
   adminLogin,
   employeeLogin,
   refreshAccessToken,
+  verifyEmail,
+  forgotPassword,
+  resetPassword,
 } from '../controllers/authController.js';
 import {
   ipLimiter,
@@ -16,6 +19,9 @@ import {
   adminLoginSchema,
   employeeLoginSchema,
   refreshTokenSchema,
+  verifyEmailSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
 } from '../validators/authValidator.js';
 
 const router = express.Router();
@@ -32,6 +38,17 @@ router
     employeeAccountLimiter,
     employeeLogin,
   );
+
+router.route('/verify-email').post(validate(verifyEmailSchema), verifyEmail);
+
+router
+  .route('/forgot-password')
+  .post(validate(forgotPasswordSchema), forgotPassword);
+
+router
+  .route('/reset-password')
+  .post(validate(resetPasswordSchema), resetPassword);
+
 router.route('/refresh').post(validate(refreshTokenSchema), refreshAccessToken);
 
 export default router;
