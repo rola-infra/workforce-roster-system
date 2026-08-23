@@ -1,7 +1,16 @@
-import ExcelJS from 'exceljs'; // add this import at the top
+import mongoose from 'mongoose';
 import Roster from '../models/Roster.js';
 import AppError from '../utils/AppError.js';
 import sendResponse from '../utils/sendResponse.js';
+import { readWorkbook } from '../services/rosterImport/readWorkbook.js';
+import { extractSheetData } from '../services/rosterImport/extractSheetData.js';
+import {
+  getDayCount,
+  validateDateColumns,
+} from '../services/rosterImport/validateDateColumns.js';
+import { validateEmployeeIds } from '../services/rosterImport/validateEmployeeIds.js';
+import { buildDuties } from '../services/rosterImport/buildDuties.js';
+import { persistImport } from '../services/rosterImport/persistImport.js';
 
 export const uploadRoster = async (req, res, next) => {
   const { periodStart, periodEnd } = req.body;
@@ -25,28 +34,32 @@ export const uploadRoster = async (req, res, next) => {
     );
   }
 
-  const roster = await Roster.create({
-    periodStart,
-    periodEnd,
-    uploadedBy: req.user._id,
-    sourceFileName: req.file.originalname,
-  });
+  // ---- parse + validate: nothing is written to the DB in this block ----
 
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(req.file.buffer);
-  const worksheet = workbook.worksheets[0];
+  const worksheet = await readWorkbook(req.file.buffer);
 
-  const employeeRows = [];
-  let labelRowCount = 0;
+  const { employeeRows } = extractSheetData(worksheet);
 
-  worksheet.eachRow((row, rowNumber) => {
-    const slValue = row.getCell('A').value;
+  const dayCount = getDayCount(periodStart, periodEnd);
+  validateDateColumns(employeeRows, dayCount);
 
-    if (typeof slValue === 'number') {
-      employeeRows.push({ rowNumber, sl: slValue });
-    } else {
-      labelRowCount++;
-    }
+  const { validRows, rejectedRows } = await validateEmployeeIds(employeeRows);
+
+  const rosterId = new mongoose.Types.ObjectId();
+  const duties = buildDuties(validRows, periodStart, dayCount, rosterId);
+
+  // ---- single write point ----
+
+  const roster = await persistImport({
+    rosterDoc: {
+      _id: rosterId,
+      periodStart,
+      periodEnd,
+      uploadedBy: req.user._id,
+      sourceFileName: req.file.originalname,
+    },
+    duties,
+    actorId: req.user._id.toString(),
   });
 
   sendResponse(res, 201, {
@@ -54,7 +67,7 @@ export const uploadRoster = async (req, res, next) => {
     periodStart: roster.periodStart,
     periodEnd: roster.periodEnd,
     status: roster.status,
-    employeeRowCount: employeeRows.length,
-    labelRowCount,
+    importedRowCount: validRows.length,
+    rejectedRows,
   });
 };
